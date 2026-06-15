@@ -1,15 +1,15 @@
 import './style.css'
 import { AnimatedPdfViewer } from './flipper';
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-  <div>
-    <h1>Flip PDF</h1>
-    <p class="read-the-docs">
-      Edit src/main.ts and save to test hot module replacement
-    </p>
-  </div>
-`
-const viewer = new AnimatedPdfViewer("pdfCanvas", "pdfWrapper");
+// document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
+//   <div>
+//     <h1>Flip PDF</h1>
+//     <p class="read-the-docs">
+//       Edit src/main.ts and save to test hot module replacement
+//     </p>
+//   </div>
+// `
+const viewer = new AnimatedPdfViewer("leftPdfCanvas", "rightPdfCanvas", "pdfWrapper", "viewport");
 
 const fileInput = document.getElementById("fileInput") as HTMLInputElement;
 const nextButton = document.getElementById("nextButton") as HTMLButtonElement;
@@ -34,3 +34,4 @@ prevButton.addEventListener("click", () =>
 {
   void viewer.previousPage();
 });
+

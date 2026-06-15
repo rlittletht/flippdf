@@ -16,18 +16,117 @@ export class AnimatedPdfViewer
     private currentPageNumber = 1;
     private isAnimating = false;
 
-    private readonly canvas: HTMLCanvasElement;
+    private readonly leftCanvas: HTMLCanvasElement;
+    private readonly rightCanvas: HTMLCanvasElement;
+    private readonly leftContext: CanvasRenderingContext2D;
+    private readonly rightContext: CanvasRenderingContext2D;
+
     private readonly context: CanvasRenderingContext2D;
     private readonly wrapper: HTMLElement;
+    private readonly viewport: HTMLElement;
+    
+    private pdfPageWidth = 0;
 
-    public constructor(canvasId: string, wrapperId: string)
+    private spreadStartPage = 1;
+
+    private getUseTwoPages(): boolean
     {
-        const canvas = document.getElementById(canvasId);
+        if (!this.pdf) return false;
+
+        const containerWidth = this.viewport.clientWidth;
+        const renderScale = 1.0;
+
+        const displayWidth = this.pdfPageWidth * renderScale;
+
+        const gap = 24;
+        const padding = 32;
+
+        return containerWidth >= (displayWidth * 2) + gap + padding;
+    }
+
+    private async getPdfPageWidth(): Promise<number>
+    {
+        if (!this.pdf)
+        {
+            return 0;
+        }
+
+        const page = await this.pdf.getPage(1);
+
+        const viewport = page.getViewport({ scale: 1 });
+
+        return viewport.width;
+    }
+
+    private async renderCurrentSpread(): Promise<void>
+    {
+        if (!this.pdf) return;
+
+        const useTwoPages = this.getUseTwoPages();
+
+        await this.renderPageToCanvas(
+            this.spreadStartPage,
+            this.leftCanvas,
+            this.leftContext
+        );
+
+        if (useTwoPages && this.spreadStartPage + 1 <= this.pdf.numPages)
+        {
+            this.rightCanvas.style.display = "block";
+
+            await this.renderPageToCanvas(
+                this.spreadStartPage + 1,
+                this.rightCanvas,
+                this.rightContext
+            );
+        } else
+        {
+            this.rightCanvas.style.display = "none";
+        }
+    }
+
+    private async renderPageToCanvas(
+        pageNumber: number,
+        canvas: HTMLCanvasElement,
+        context: CanvasRenderingContext2D
+    ): Promise<void>
+    {
+        if (!this.pdf) return;
+
+        const page = await this.pdf.getPage(pageNumber);
+
+        const renderScale = 3.0;
+        const displayScale = 1.5;
+
+        const viewport = page.getViewport({ scale: renderScale });
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        canvas.style.width = `${(viewport.width / renderScale) * displayScale}px`;
+        canvas.style.height = `${(viewport.height / renderScale) * displayScale}px`;
+
+        await page.render({
+            canvasContext: context,
+            viewport,
+        }).promise;
+    }
+
+    public constructor(leftCanvasId: string, rightCanvasId: string, wrapperId: string, viewportId: string)
+    {
+        const leftCanvas = document.getElementById(leftCanvasId);
+        const rightCanvas = document.getElementById(rightCanvasId);
+
         const wrapper = document.getElementById(wrapperId);
 
-        if (!(canvas instanceof HTMLCanvasElement))
+        if (!(leftCanvas instanceof HTMLCanvasElement))
         {
-            throw new Error(`Element '${canvasId}' is not a canvas.`);
+            throw new Error(`Element '${leftCanvasId}' is not a canvas.`);
+        }
+
+        if (!(rightCanvas instanceof HTMLCanvasElement))
+        {
+            throw new Error(`Element '${rightCanvasId}' is not a canvas.`);
         }
 
         if (!(wrapper instanceof HTMLElement))
@@ -35,36 +134,80 @@ export class AnimatedPdfViewer
             throw new Error(`Element '${wrapperId}' was not found.`);
         }
 
-        const context = canvas.getContext("2d");
+        const leftContext = leftCanvas.getContext("2d");
+        const rightContext = rightCanvas.getContext("2d");
 
-        if (!context)
+        if (!leftContext || !rightContext)
         {
             throw new Error("Could not get 2D canvas context.");
         }
 
-        this.canvas = canvas;
-        this.context = context;
+        const viewportElement = document.getElementById(viewportId);
+
+        if (!(viewportElement instanceof HTMLElement))
+        {
+            throw new Error(`Element '${viewportId}' was not found.`);
+        }
+
+        this.leftCanvas = leftCanvas;
+        this.rightCanvas = rightCanvas;
+        this.leftContext = leftContext;
+        this.rightContext = rightContext;
+
         this.wrapper = wrapper;
+        this.viewport = viewportElement;
+        this.spreadStartPage = 1;
+
+        window.addEventListener("resize", () =>
+        {
+            if (this.pdf)
+            {
+                void this.renderCurrentSpread();
+            }
+        });
     }
 
     public async openFile(file: File): Promise<void>
     {
         const data = await file.arrayBuffer();
 
-        this.pdf = await pdfjsLib.getDocument({ data }).promise;
-        this.currentPageNumber = 1;
+        this.pdf = await pdfjsLib.getDocument({
+            data,
+        }).promise;
 
-        await this.renderPage(this.currentPageNumber);
+        const firstPage = await this.pdf.getPage(1);
+
+        this.pdfPageWidth =
+            firstPage.getViewport({ scale: 1 }).width;
+
+        this.spreadStartPage = 1;
+
+        await this.renderCurrentSpread();
     }
 
     public async nextPage(): Promise<void>
     {
-        await this.goToPage(this.currentPageNumber + 1, "next");
+        if (!this.pdf) return;
+
+        const increment = this.getUseTwoPages() && this.spreadStartPage > 1 ? 2 : 1;
+        const nextPage = this.spreadStartPage + increment;
+
+        if (nextPage <= this.pdf.numPages)
+        {
+            this.spreadStartPage = nextPage;
+            await this.renderCurrentSpread();
+        }
     }
 
     public async previousPage(): Promise<void>
     {
-        await this.goToPage(this.currentPageNumber - 1, "previous");
+        if (!this.pdf) return;
+
+        const decrement = this.getUseTwoPages() ? 2 : 1;
+        const previousPage = Math.max(1, this.spreadStartPage - decrement);
+
+        this.spreadStartPage = previousPage;
+        await this.renderCurrentSpread();
     }
 
     private async goToPage(

@@ -1,25 +1,29 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Flip PDF</title>
-  </head>
-  <body>
-    <div>
-    <input id="fileInput" type="file" accept="application/pdf" />
 
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flip PDF</title>
+</head>
+
+<body>
+  <div>
+    <input id="fileInput" type="file" accept="application/pdf" />
     <div id="viewport">
-      <div id="pdfWrapper">
-        <canvas id="pdfCanvas"></canvas>
+      <div id="pdfWrapper" class="pdf-wrapper">
+        <canvas id="leftPdfCanvas"></canvas>
+        <canvas id="rightPdfCanvas"></canvas>
+        <canvas id="curlPdfCanvas" class="curl-page"></canvas>
       </div>
     </div>
 
     <button id="prevButton">Previous</button>
     <button id="nextButton">Next</button>
-    </div>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+  </div>
+  <div id="app"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
 </html>
