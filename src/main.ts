@@ -1,4 +1,5 @@
 import './style.css'
+import { AnimatedPdfViewer } from './flipper';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <div>
@@ -8,3 +9,28 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     </p>
   </div>
 `
+const viewer = new AnimatedPdfViewer("pdfCanvas", "pdfWrapper");
+
+const fileInput = document.getElementById("fileInput") as HTMLInputElement;
+const nextButton = document.getElementById("nextButton") as HTMLButtonElement;
+const prevButton = document.getElementById("prevButton") as HTMLButtonElement;
+
+fileInput.addEventListener("change", async () =>
+{
+  const file = fileInput.files?.[0];
+
+  if (file)
+  {
+    await viewer.openFile(file);
+  }
+});
+
+nextButton.addEventListener("click", () =>
+{
+  void viewer.nextPage();
+});
+
+prevButton.addEventListener("click", () =>
+{
+  void viewer.previousPage();
+});

@@ -7,6 +7,18 @@
     <title>Flip PDF</title>
   </head>
   <body>
+    <div>
+    <input id="fileInput" type="file" accept="application/pdf" />
+
+    <div id="viewport">
+      <div id="pdfWrapper">
+        <canvas id="pdfCanvas"></canvas>
+      </div>
+    </div>
+
+    <button id="prevButton">Previous</button>
+    <button id="nextButton">Next</button>
+    </div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
