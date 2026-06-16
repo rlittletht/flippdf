@@ -9,7 +9,12 @@ import { AnimatedPdfViewer } from './flipper';
 //     </p>
 //   </div>
 // `
+
+// vcreate the name animated pdf viewer and attach it to the left and right canvases as well as the wrapper and the viewport
+
 const viewer = new AnimatedPdfViewer("leftPdfCanvas", "rightPdfCanvas", "pdfWrapper", "viewport");
+
+// get the chooser and navigation buttons and attach listeners to them
 
 const fileInput = document.getElementById("fileInput") as HTMLInputElement;
 const nextButton = document.getElementById("nextButton") as HTMLButtonElement;
