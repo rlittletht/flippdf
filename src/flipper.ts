@@ -34,9 +34,8 @@ export class AnimatedPdfViewer
         if (!this.pdf) return false;
 
         const containerWidth = this.viewport.clientWidth;
-        const renderScale = 1.0;
 
-        const displayWidth = this.pdfPageWidth * renderScale;
+        const displayWidth = this.pdfPageWidth * this.displayScale;
 
         const gap = 24;
         const padding = 32;
@@ -85,6 +84,9 @@ export class AnimatedPdfViewer
         }
     }
 
+    private renderScale = 3.0;
+    private displayScale = 1.5;
+
     private async renderPageToCanvas(
         pageNumber: number,
         canvas: HTMLCanvasElement,
@@ -95,16 +97,13 @@ export class AnimatedPdfViewer
 
         const page = await this.pdf.getPage(pageNumber);
 
-        const renderScale = 3.0;
-        const displayScale = 1.5;
-
-        const viewport = page.getViewport({ scale: renderScale });
+        const viewport = page.getViewport({ scale: this.renderScale });
 
         canvas.width = viewport.width;
         canvas.height = viewport.height;
 
-        canvas.style.width = `${(viewport.width / renderScale) * displayScale}px`;
-        canvas.style.height = `${(viewport.height / renderScale) * displayScale}px`;
+        canvas.style.width = `${(viewport.width / this.renderScale) * this.displayScale}px`;
+        canvas.style.height = `${(viewport.height / this.renderScale) * this.displayScale}px`;
 
         await page.render({
             canvasContext: context,

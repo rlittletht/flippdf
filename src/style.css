@@ -58,7 +58,6 @@ h1 {
 
 .pdf-wrapper {
   display: flex;
-  justify-content: center;
   gap: 24px;
   overflow: hidden;
 }
