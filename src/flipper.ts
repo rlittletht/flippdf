@@ -1,30 +1,24 @@
 import * as pdfjsLib from "pdfjs-dist";
-import type {
-    PDFDocumentProxy,
-    PDFPageProxy,
-    RenderTask,
-} from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-type PageDirection = "next" | "previous";
+//type PageDirection = "next" | "previous";
 
 export class AnimatedPdfViewer
 {
     private pdf: PDFDocumentProxy | null = null;
-    private currentPageNumber = 1;
-    private isAnimating = false;
+//    private isAnimating = false;
 
     private readonly leftCanvas: HTMLCanvasElement;
     private readonly rightCanvas: HTMLCanvasElement;
     private readonly leftContext: CanvasRenderingContext2D;
     private readonly rightContext: CanvasRenderingContext2D;
 
-    private readonly context: CanvasRenderingContext2D;
-    private readonly wrapper: HTMLElement;
+    readonly wrapper: HTMLElement;
     private readonly viewport: HTMLElement;
-    
+
     private pdfPageWidth = 0;
 
     private spreadStartPage = 1;
@@ -43,18 +37,16 @@ export class AnimatedPdfViewer
         return containerWidth >= (displayWidth * 2) + gap + padding;
     }
 
-    private async getPdfPageWidth(): Promise<number>
+    private async getPdfPageWidth(page: PDFPageProxy): Promise<{ width: number; height: number }>
     {
         if (!this.pdf)
         {
-            return 0;
+            return { width: 0, height: 0 };
         }
-
-        const page = await this.pdf.getPage(1);
 
         const viewport = page.getViewport({ scale: 1 });
 
-        return viewport.width;
+        return { width: viewport.width, height: viewport.height };
     }
 
     private async renderCurrentSpread(): Promise<void>
@@ -97,17 +89,19 @@ export class AnimatedPdfViewer
 
         const page = await this.pdf.getPage(pageNumber);
 
+        const { width, height } = await this.getPdfPageWidth(page);
         const viewport = page.getViewport({ scale: this.renderScale });
 
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = width;
+        canvas.height = height;
 
-        canvas.style.width = `${(viewport.width / this.renderScale) * this.displayScale}px`;
-        canvas.style.height = `${(viewport.height / this.renderScale) * this.displayScale}px`;
+        canvas.style.width = `${(width / this.renderScale) * this.displayScale}px`;
+        canvas.style.height = `${(height / this.renderScale) * this.displayScale}px`;
 
         await page.render({
             canvasContext: context,
             viewport,
+            canvas: null
         }).promise;
     }
 
@@ -209,111 +203,111 @@ export class AnimatedPdfViewer
         await this.renderCurrentSpread();
     }
 
-    private async goToPage(
-        pageNumber: number,
-        direction: PageDirection
-    ): Promise<void>
-    {
-        if (!this.pdf || this.isAnimating)
-        {
-            return;
-        }
+//    async goToPage(
+//        pageNumber: number,
+//        direction: PageDirection
+//    ): Promise<void>
+//    {
+//        if (!this.pdf || this.isAnimating)
+//        {
+//            return;
+//        }
+//
+//        if (pageNumber < 1 || pageNumber > this.pdf.numPages)
+//        {
+//            return;
+//        }
+//
+//        this.isAnimating = true;
+//
+//        this.wrapper.classList.add(
+//            direction === "next" ? "slide-out-left" : "slide-out-right"
+//        );
+//
+//        await this.waitForAnimation();
+//
+//        this.currentPageNumber = pageNumber;
+//        await this.renderPage(pageNumber);
+//
+//        this.wrapper.classList.remove("slide-out-left", "slide-out-right");
+//
+//        this.wrapper.classList.add(
+//            direction === "next" ? "slide-in-right" : "slide-in-left"
+//        );
+//
+//        await this.waitForAnimation();
+//
+//        this.wrapper.classList.remove("slide-in-right", "slide-in-left");
+//
+//        this.isAnimating = false;
+//    }
+//
+//    async renderPage(pageNumber: number): Promise<void>
+//    {
+//        if (!this.pdf)
+//        {
+//            return;
+//        }
+//
+//        const page = await this.pdf.getPage(pageNumber);
+//
+//        const renderScale = 3.0;
+//        const displayScale = 1.5;
+//
+//        const viewport = page.getViewport({ scale: renderScale });
+//
+//        this.canvas.width = viewport.width;
+//        this.canvas.height = viewport.height;
+//
+//        this.canvas.style.width =
+//            `${viewport.width / renderScale * displayScale}px`;
+//
+//        this.canvas.style.height =
+//            `${viewport.height / renderScale * displayScale}px`;
+//
+//        await page.render({
+//            canvasContext: this.context,
+//            viewport,
+//        }).promise;
+//    }
 
-        if (pageNumber < 1 || pageNumber > this.pdf.numPages)
-        {
-            return;
-        }
-
-        this.isAnimating = true;
-
-        this.wrapper.classList.add(
-            direction === "next" ? "slide-out-left" : "slide-out-right"
-        );
-
-        await this.waitForAnimation();
-
-        this.currentPageNumber = pageNumber;
-        await this.renderPage(pageNumber);
-
-        this.wrapper.classList.remove("slide-out-left", "slide-out-right");
-
-        this.wrapper.classList.add(
-            direction === "next" ? "slide-in-right" : "slide-in-left"
-        );
-
-        await this.waitForAnimation();
-
-        this.wrapper.classList.remove("slide-in-right", "slide-in-left");
-
-        this.isAnimating = false;
-    }
-
-    private async renderPage(pageNumber: number): Promise<void>
-    {
-        if (!this.pdf)
-        {
-            return;
-        }
-
-        const page = await this.pdf.getPage(pageNumber);
-
-        const renderScale = 3.0;
-        const displayScale = 1.5;
-
-        const viewport = page.getViewport({ scale: renderScale });
-
-        this.canvas.width = viewport.width;
-        this.canvas.height = viewport.height;
-
-        this.canvas.style.width =
-            `${viewport.width / renderScale * displayScale}px`;
-
-        this.canvas.style.height =
-            `${viewport.height / renderScale * displayScale}px`;
-
-        await page.render({
-            canvasContext: this.context,
-            viewport,
-        }).promise;
-    }
-
-    private waitForAnimation(): Promise<void>
-    {
-        return new Promise((resolve) =>
-        {
-            const computed = window.getComputedStyle(this.wrapper);
-            const duration = computed.animationDuration;
-
-            // No active animation, so don't wait forever.
-            if (!duration || duration === "0s" || duration === "0ms")
-            {
-                resolve();
-                return;
-            }
-
-            let done = false;
-
-            const finish = () =>
-            {
-                if (done) return;
-
-                done = true;
-                this.wrapper.removeEventListener("animationend", onAnimationEnd);
-                window.clearTimeout(timeoutId);
-                resolve();
-            };
-
-            const onAnimationEnd = (event: AnimationEvent) =>
-            {
-                if (event.target === this.wrapper)
-                {
-                    finish();
-                }
-            };
-
-            const timeoutId = window.setTimeout(finish, 1000);
-
-            this.wrapper.addEventListener("animationend", onAnimationEnd);
-        });
-    }
+//    private waitForAnimation(): Promise<void>
+//    {
+//        return new Promise((resolve) =>
+//        {
+//            const computed = window.getComputedStyle(this.wrapper);
+//            const duration = computed.animationDuration;
+//
+//            // No active animation, so don't wait forever.
+//            if (!duration || duration === "0s" || duration === "0ms")
+//            {
+//                resolve();
+//                return;
+//            }
+//
+//            let done = false;
+//
+//            const finish = () =>
+//            {
+//                if (done) return;
+//
+//                done = true;
+//                this.wrapper.removeEventListener("animationend", onAnimationEnd);
+//                window.clearTimeout(timeoutId);
+//                resolve();
+//            };
+//
+//            const onAnimationEnd = (event: AnimationEvent) =>
+//            {
+//                if (event.target === this.wrapper)
+//                {
+//                    finish();
+//                }
+//            };
+//
+//            const timeoutId = window.setTimeout(finish, 1000);
+//
+//            this.wrapper.addEventListener("animationend", onAnimationEnd);
+//        });
+//    }
 }
