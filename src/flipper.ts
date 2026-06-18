@@ -23,89 +23,7 @@ export class AnimatedPdfViewer
 
     private spreadStartPage = 1;
 
-    private getUseTwoPages(): boolean
-    {
-        if (!this.pdf) return false;
-
-        const containerWidth = this.viewport.clientWidth;
-
-        const displayWidth = this.pdfPageWidth * this.displayScale;
-
-        const gap = 24;
-        const padding = 32;
-
-        return containerWidth >= (displayWidth * 2) + gap + padding;
-    }
-
-    private async getPdfPageWidth(page: PDFPageProxy): Promise<{ width: number; height: number }>
-    {
-        if (!this.pdf)
-        {
-            return { width: 0, height: 0 };
-        }
-
-        const viewport = page.getViewport({ scale: 1 });
-
-        return { width: viewport.width, height: viewport.height };
-    }
-
-    private async renderCurrentSpread(): Promise<void>
-    {
-        if (!this.pdf) return;
-
-        const useTwoPages = this.getUseTwoPages();
-
-        await this.renderPageToCanvas(
-            this.spreadStartPage,
-            this.leftCanvas,
-            this.leftContext
-        );
-
-        if (useTwoPages && this.spreadStartPage + 1 <= this.pdf.numPages)
-        {
-            this.rightCanvas.style.display = "block";
-
-            await this.renderPageToCanvas(
-                this.spreadStartPage + 1,
-                this.rightCanvas,
-                this.rightContext
-            );
-        } else
-        {
-            this.rightCanvas.style.display = "none";
-        }
-    }
-
-    private renderScale = 3.0;
-    private displayScale = 1.5;
-
-    private async renderPageToCanvas(
-        pageNumber: number,
-        canvas: HTMLCanvasElement,
-        context: CanvasRenderingContext2D
-    ): Promise<void>
-    {
-        if (!this.pdf) return;
-
-        const page = await this.pdf.getPage(pageNumber);
-
-        const { width, height } = await this.getPdfPageWidth(page);
-        const viewport = page.getViewport({ scale: this.renderScale });
-
-        canvas.width = width;
-        canvas.height = height;
-
-        canvas.style.width = `${(width / this.renderScale) * this.displayScale}px`;
-        canvas.style.height = `${(height / this.renderScale) * this.displayScale}px`;
-
-        await page.render({
-            canvasContext: context,
-            viewport,
-            canvas: null
-        }).promise;
-    }
-
-    public constructor(leftCanvasId: string, rightCanvasId: string, wrapperId: string, viewportId: string)
+        public constructor(leftCanvasId: string, rightCanvasId: string, wrapperId: string, viewportId: string)
     {
         const leftCanvas = document.getElementById(leftCanvasId);
         const rightCanvas = document.getElementById(rightCanvasId);
@@ -160,6 +78,94 @@ export class AnimatedPdfViewer
         });
     }
 
+    // should we use two pages based on the current viewport width and the width
+    // of the PDF page at the current display scale?
+    private getUseTwoPages(): boolean
+    {
+        if (!this.pdf) return false;
+
+        const containerWidth = this.viewport.clientWidth;
+
+        const displayWidth = this.pdfPageWidth * this.displayScale;
+
+        const gap = 24;
+        const padding = 32;
+
+        return containerWidth >= (displayWidth * 2) + gap + padding;
+    }
+
+    // get the width and eight of the given page
+    private async getPdfPageWidth(page: PDFPageProxy): Promise<{ width: number; height: number }>
+    {
+        const viewport = page.getViewport({ scale: 1 });
+
+        return { width: viewport.width, height: viewport.height };
+    }
+
+    // render the current spread (one or two pages) to the canvases
+    private async renderCurrentSpread(): Promise<void>
+    {
+        if (!this.pdf) return;
+
+        const useTwoPages = this.getUseTwoPages();
+
+        await this.renderPageToCanvas(
+            this.spreadStartPage,
+            this.leftCanvas,
+            this.leftContext
+        );
+
+        if (useTwoPages && this.spreadStartPage + 1 <= this.pdf.numPages)
+        {
+            this.rightCanvas.style.display = "block";
+
+            await this.renderPageToCanvas(
+                this.spreadStartPage + 1,
+                this.rightCanvas,
+                this.rightContext
+            );
+        } else
+        {
+            this.rightCanvas.style.display = "none";
+        }
+    }
+
+    // the renderScale is the scale at which we render the PDF page to the canvas
+    // the displayScale is the scale at which we display the canvas on the screen.
+
+    // We can use a higher renderScale to improve the quality of the rendered PDF
+    // while using a lower displayScale to fit more pages on the screen.
+    private renderScale = 3.0;
+    private displayScale = 1.5;
+
+    // render the given pageNumber to the given canvas using the given context
+    private async renderPageToCanvas(
+        pageNumber: number,
+        canvas: HTMLCanvasElement,
+        context: CanvasRenderingContext2D
+    ): Promise<void>
+    {
+        if (!this.pdf) return;
+
+        const page = await this.pdf.getPage(pageNumber);
+
+        const { width, height } = await this.getPdfPageWidth(page);
+        const viewport = page.getViewport({ scale: this.renderScale });
+
+        canvas.width = width;
+        canvas.height = height;
+
+        canvas.style.width = `${(width / this.renderScale) * this.displayScale}px`;
+        canvas.style.height = `${(height / this.renderScale) * this.displayScale}px`;
+
+        await page.render({
+            canvasContext: context,
+            viewport,
+            canvas: null
+        }).promise;
+    }
+
+    // open the given PDF file and render the first spread
     public async openFile(file: File): Promise<void>
     {
         const data = await file.arrayBuffer();
@@ -178,6 +184,7 @@ export class AnimatedPdfViewer
         await this.renderCurrentSpread();
     }
 
+    // move to the next page(s)
     public async nextPage(): Promise<void>
     {
         if (!this.pdf) return;
@@ -192,6 +199,7 @@ export class AnimatedPdfViewer
         }
     }
 
+    // move to the previous page(s)
     public async previousPage(): Promise<void>
     {
         if (!this.pdf) return;
