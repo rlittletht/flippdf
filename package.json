@@ -7,9 +7,11 @@
     "start": "vite",
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "serve-dist": "sirv dist --single --port 8080"
   },
   "devDependencies": {
+    "sirv-cli": "^3.0.1",
     "typescript": "^5.6.3",
     "vite": "^6.4.3",
     "vite-plugin-checker": "^0.14.4"

@@ -97,7 +97,7 @@ export class AnimatedPdfViewer
     // get the width and eight of the given page
     private async getPdfPageWidth(page: PDFPageProxy): Promise<{ width: number; height: number }>
     {
-        const viewport = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: this.renderScale });
 
         return { width: viewport.width, height: viewport.height };
     }
@@ -173,6 +173,20 @@ export class AnimatedPdfViewer
         this.pdf = await pdfjsLib.getDocument({
             data,
         }).promise;
+
+        const firstPage = await this.pdf.getPage(1);
+
+        this.pdfPageWidth =
+            firstPage.getViewport({ scale: 1 }).width;
+
+        this.spreadStartPage = 1;
+
+        await this.renderCurrentSpread();
+    }
+
+    public async openUrl(url: string): Promise<void>
+    {
+        this.pdf = await pdfjsLib.getDocument(url).promise;
 
         const firstPage = await this.pdf.getPage(1);
 

@@ -14,6 +14,16 @@ import { AnimatedPdfViewer } from './flipper';
 
 const viewer = new AnimatedPdfViewer("leftPdfCanvas", "rightPdfCanvas", "pdfWrapper", "viewport");
 
+// Check for PDF parameter in URL
+const urlParams = new URLSearchParams(window.location.search);
+const pdfParam = urlParams.get('pdf');
+
+if (pdfParam)
+{
+  // Load PDF from relative path
+  void viewer.openUrl(pdfParam);
+}
+
 // get the chooser and navigation buttons and attach listeners to them
 
 const fileInput = document.getElementById("fileInput") as HTMLInputElement;
