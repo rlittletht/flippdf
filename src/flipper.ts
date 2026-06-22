@@ -102,9 +102,10 @@ export class AnimatedPdfViewer
     private readonly rightContext: CanvasRenderingContext2D;
 
     readonly wrapper: HTMLElement;
-    private readonly viewport: HTMLElement;
+    private readonly htmlViewport: HTMLElement;
 
     private pdfPageWidth = 0;
+    private pdfPageHeight = 0;
 
     private spreadCurrent: Spread = new Spread([]);
 
@@ -141,15 +142,54 @@ export class AnimatedPdfViewer
         this.rightContext = rightContext;
 
         this.wrapper = wrapper;
-        this.viewport = viewportElement;
+        this.htmlViewport = viewportElement;
 
-        window.addEventListener(
-            "resize",
-            () =>
-            {
-                if (this.pdf)
-                    void this.renderSpreadAsCurrent(this.spreadCurrent);
-            });
+        window.addEventListener("resize", () => this.resize());
+    }
+
+    /*----------------------------------------------------------------------------
+        %%Function: calculateXScaleForPagesFit
+   
+        for the given spread, calculate what the X scale has to be in order to
+        fit the pages in the viewport width
+    ----------------------------------------------------------------------------*/
+    calculateXScaleForPagesFit(spread: Spread): number
+    {
+        const pageCount = spread.pageCount();
+   
+        const viewportWidth = this.htmlViewport.clientWidth;
+        const gap = 24;
+        const padding = 32;
+
+        const scaleX = viewportWidth / ((this.pdfPageWidth * pageCount) + ((pageCount - 1 * gap + padding)));
+
+        return scaleX;
+    }
+
+    calculateYScaleForPagesFit(): number
+    {
+        const viewportHeight = this.htmlViewport.clientHeight;
+
+        const scaleY = viewportHeight / this.pdfPageHeight;
+
+        return scaleY;
+    }
+
+    recalculateScaling(spread: Spread)
+    {
+        if (!this.pdf)
+            return;
+
+        this.displayScale = this.calculateXScaleForPagesFit(spread);
+        this.displayScale = Math.min(this.displayScale, this.calculateYScaleForPagesFit());
+
+    }
+
+
+    resize()
+    {
+        this.recalculateScaling(this.spreadCurrent);
+        this.renderSpreadAsCurrent(this.spreadCurrent);
     }
 
     /*----------------------------------------------------------------------------
@@ -160,12 +200,14 @@ export class AnimatedPdfViewer
     ----------------------------------------------------------------------------*/
     private getUseTwoPages(): boolean
     {
+        const targetDisplayScale = 1;
+
         if (!this.pdf)
             return false;
 
-        const containerWidth = this.viewport.clientWidth;
+        const containerWidth = this.htmlViewport.clientWidth;
 
-        const displayWidth = this.pdfPageWidth * this.displayScale;
+        const displayWidth = this.pdfPageWidth * targetDisplayScale;
 
         const gap = 24;
         const padding = 32;
@@ -297,8 +339,13 @@ export class AnimatedPdfViewer
 
         this.pdfPageWidth =
             firstPage.getViewport({ scale: 1 }).width;
+        this.pdfPageHeight =
+            firstPage.getViewport({scale: 1}).height;
 
-        await this.renderSpreadAsCurrent(Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages));
+        const spread = Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages);
+        this.recalculateScaling(spread);
+
+        await this.renderSpreadAsCurrent(spread);
     }
 
     /*----------------------------------------------------------------------------
@@ -312,8 +359,13 @@ export class AnimatedPdfViewer
 
         this.pdfPageWidth =
             firstPage.getViewport({ scale: 1 }).width;
+        this.pdfPageHeight =
+            firstPage.getViewport({ scale: 1 }).height;
 
-        await this.renderSpreadAsCurrent(Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages));
+        const spread = Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages);
+        this.recalculateScaling(spread);
+
+        await this.renderSpreadAsCurrent(spread);
     }
 
     /*----------------------------------------------------------------------------
