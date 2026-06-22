@@ -6,10 +6,77 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 //type PageDirection = "next" | "previous";
 
+class Spread
+{
+    private pages: number[];
+    private useTwoPages: boolean = false;
+    private lastPage: number = 0;
+
+    public constructor(pages: number[], useTwoPages?: boolean, lastPage?: number)
+    {
+        this.pages = pages;
+        this.useTwoPages = useTwoPages || false;
+        this.lastPage = lastPage || 0;
+    }
+
+    public static createFromStartPage(startPage: number, useTwoPages: boolean, lastPage: number): Spread
+    {
+        const pages = [startPage];
+        if (useTwoPages && startPage + 1 <= lastPage)
+            pages.push(startPage + 1);
+
+        return new Spread(pages, useTwoPages, lastPage);
+    }
+
+    getNextSpread(): Spread
+    {
+        const startPage = this.pages[this.pages.length - 1];
+        if (startPage == this.lastPage)
+            return this;
+
+        const pages = [];
+        if (startPage + 1 <= this.lastPage)
+            pages.push(startPage + 1);
+
+        if (this.useTwoPages && startPage + 2 <= this.lastPage)
+            pages.push(startPage + 2);
+
+        return new Spread(pages, this.useTwoPages, this.lastPage);
+    }
+
+    getPreviousSpread(): Spread
+    {
+        const startPage = this.pages[0];
+
+        const pages = [];
+
+        if (this.useTwoPages && startPage - 2 >= 1)
+            pages.push(startPage - 2);
+
+        if (startPage - 1 >= 1)
+            pages.push(startPage - 1);
+
+        if (pages.length === 0)
+            return this;
+
+        return new Spread(pages, this.useTwoPages, this.lastPage);
+    }
+
+    public pageCount(): number
+    {
+        return this.pages.length;
+    }
+
+    public getPages(): number[]
+    {
+        return this.pages;
+    }
+}
+
 export class AnimatedPdfViewer
 {
     private pdf: PDFDocumentProxy | null = null;
-//    private isAnimating = false;
+    //    private isAnimating = false;
 
     private readonly leftCanvas: HTMLCanvasElement;
     private readonly rightCanvas: HTMLCanvasElement;
@@ -21,9 +88,9 @@ export class AnimatedPdfViewer
 
     private pdfPageWidth = 0;
 
-    private spreadStartPage = 1;
+    private spreadCurrent: Spread = new Spread([]);
 
-        public constructor(leftCanvasId: string, rightCanvasId: string, wrapperId: string, viewportId: string)
+    public constructor(leftCanvasId: string, rightCanvasId: string, wrapperId: string, viewportId: string)
     {
         const leftCanvas = document.getElementById(leftCanvasId);
         const rightCanvas = document.getElementById(rightCanvasId);
@@ -67,13 +134,12 @@ export class AnimatedPdfViewer
 
         this.wrapper = wrapper;
         this.viewport = viewportElement;
-        this.spreadStartPage = 1;
 
         window.addEventListener("resize", () =>
         {
             if (this.pdf)
             {
-                void this.renderCurrentSpread();
+                void this.renderSpreadAsCurrent(this.spreadCurrent);
             }
         });
     }
@@ -94,7 +160,14 @@ export class AnimatedPdfViewer
         return containerWidth >= (displayWidth * 2) + gap + padding;
     }
 
-    // get the width and eight of the given page
+    canRenderSpreadAsTwoPages(startPage: number): boolean
+    {
+        if (!this.pdf) return false;
+
+        return this.getUseTwoPages() && startPage + 1 <= this.pdf.numPages;
+    }
+
+    // get the width and height of the given page
     private async getPdfPageWidth(page: PDFPageProxy): Promise<{ width: number; height: number }>
     {
         const viewport = page.getViewport({ scale: this.renderScale });
@@ -103,31 +176,40 @@ export class AnimatedPdfViewer
     }
 
     // render the current spread (one or two pages) to the canvases
-    private async renderCurrentSpread(): Promise<void>
+    private async renderSpreadAsCurrent(spread: Spread): Promise<void>
     {
         if (!this.pdf) return;
 
-        const useTwoPages = this.getUseTwoPages();
+        if (spread.pageCount() === 0) return;
 
-        await this.renderPageToCanvas(
-            this.spreadStartPage,
-            this.leftCanvas,
-            this.leftContext
-        );
-
-        if (useTwoPages && this.spreadStartPage + 1 <= this.pdf.numPages)
+        if (spread.pageCount() === 1)
         {
+            await this.renderPageToCanvas(
+                spread.getPages()[0],
+                this.leftCanvas,
+                this.leftContext
+            );
+
+            this.rightCanvas.style.display = "none";
+        }
+        else
+        {
+            await this.renderPageToCanvas(
+                spread.getPages()[0],
+                this.leftCanvas,
+                this.leftContext
+            );
+
             this.rightCanvas.style.display = "block";
 
             await this.renderPageToCanvas(
-                this.spreadStartPage + 1,
+                spread.getPages()[1],
                 this.rightCanvas,
                 this.rightContext
             );
-        } else
-        {
-            this.rightCanvas.style.display = "none";
         }
+
+        this.spreadCurrent = spread;
     }
 
     // the renderScale is the scale at which we render the PDF page to the canvas
@@ -179,9 +261,7 @@ export class AnimatedPdfViewer
         this.pdfPageWidth =
             firstPage.getViewport({ scale: 1 }).width;
 
-        this.spreadStartPage = 1;
-
-        await this.renderCurrentSpread();
+        await this.renderSpreadAsCurrent(Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages));
     }
 
     public async openUrl(url: string): Promise<void>
@@ -193,9 +273,7 @@ export class AnimatedPdfViewer
         this.pdfPageWidth =
             firstPage.getViewport({ scale: 1 }).width;
 
-        this.spreadStartPage = 1;
-
-        await this.renderCurrentSpread();
+        await this.renderSpreadAsCurrent(Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages));
     }
 
     // move to the next page(s)
@@ -203,14 +281,7 @@ export class AnimatedPdfViewer
     {
         if (!this.pdf) return;
 
-        const increment = this.getUseTwoPages() && this.spreadStartPage > 1 ? 2 : 1;
-        const nextPage = this.spreadStartPage + increment;
-
-        if (nextPage <= this.pdf.numPages)
-        {
-            this.spreadStartPage = nextPage;
-            await this.renderCurrentSpread();
-        }
+        await this.renderSpreadAsCurrent(this.spreadCurrent.getNextSpread());
     }
 
     // move to the previous page(s)
@@ -218,118 +289,114 @@ export class AnimatedPdfViewer
     {
         if (!this.pdf) return;
 
-        const decrement = this.getUseTwoPages() ? 2 : 1;
-        const previousPage = Math.max(1, this.spreadStartPage - decrement);
-
-        this.spreadStartPage = previousPage;
-        await this.renderCurrentSpread();
+        await this.renderSpreadAsCurrent(this.spreadCurrent.getPreviousSpread());
     }
 
-//    async goToPage(
-//        pageNumber: number,
-//        direction: PageDirection
-//    ): Promise<void>
-//    {
-//        if (!this.pdf || this.isAnimating)
-//        {
-//            return;
-//        }
-//
-//        if (pageNumber < 1 || pageNumber > this.pdf.numPages)
-//        {
-//            return;
-//        }
-//
-//        this.isAnimating = true;
-//
-//        this.wrapper.classList.add(
-//            direction === "next" ? "slide-out-left" : "slide-out-right"
-//        );
-//
-//        await this.waitForAnimation();
-//
-//        this.currentPageNumber = pageNumber;
-//        await this.renderPage(pageNumber);
-//
-//        this.wrapper.classList.remove("slide-out-left", "slide-out-right");
-//
-//        this.wrapper.classList.add(
-//            direction === "next" ? "slide-in-right" : "slide-in-left"
-//        );
-//
-//        await this.waitForAnimation();
-//
-//        this.wrapper.classList.remove("slide-in-right", "slide-in-left");
-//
-//        this.isAnimating = false;
-//    }
-//
-//    async renderPage(pageNumber: number): Promise<void>
-//    {
-//        if (!this.pdf)
-//        {
-//            return;
-//        }
-//
-//        const page = await this.pdf.getPage(pageNumber);
-//
-//        const renderScale = 3.0;
-//        const displayScale = 1.5;
-//
-//        const viewport = page.getViewport({ scale: renderScale });
-//
-//        this.canvas.width = viewport.width;
-//        this.canvas.height = viewport.height;
-//
-//        this.canvas.style.width =
-//            `${viewport.width / renderScale * displayScale}px`;
-//
-//        this.canvas.style.height =
-//            `${viewport.height / renderScale * displayScale}px`;
-//
-//        await page.render({
-//            canvasContext: this.context,
-//            viewport,
-//        }).promise;
-//    }
+    //    async goToPage(
+    //        pageNumber: number,
+    //        direction: PageDirection
+    //    ): Promise<void>
+    //    {
+    //        if (!this.pdf || this.isAnimating)
+    //        {
+    //            return;
+    //        }
+    //
+    //        if (pageNumber < 1 || pageNumber > this.pdf.numPages)
+    //        {
+    //            return;
+    //        }
+    //
+    //        this.isAnimating = true;
+    //
+    //        this.wrapper.classList.add(
+    //            direction === "next" ? "slide-out-left" : "slide-out-right"
+    //        );
+    //
+    //        await this.waitForAnimation();
+    //
+    //        this.currentPageNumber = pageNumber;
+    //        await this.renderPage(pageNumber);
+    //
+    //        this.wrapper.classList.remove("slide-out-left", "slide-out-right");
+    //
+    //        this.wrapper.classList.add(
+    //            direction === "next" ? "slide-in-right" : "slide-in-left"
+    //        );
+    //
+    //        await this.waitForAnimation();
+    //
+    //        this.wrapper.classList.remove("slide-in-right", "slide-in-left");
+    //
+    //        this.isAnimating = false;
+    //    }
+    //
+    //    async renderPage(pageNumber: number): Promise<void>
+    //    {
+    //        if (!this.pdf)
+    //        {
+    //            return;
+    //        }
+    //
+    //        const page = await this.pdf.getPage(pageNumber);
+    //
+    //        const renderScale = 3.0;
+    //        const displayScale = 1.5;
+    //
+    //        const viewport = page.getViewport({ scale: renderScale });
+    //
+    //        this.canvas.width = viewport.width;
+    //        this.canvas.height = viewport.height;
+    //
+    //        this.canvas.style.width =
+    //            `${viewport.width / renderScale * displayScale}px`;
+    //
+    //        this.canvas.style.height =
+    //            `${viewport.height / renderScale * displayScale}px`;
+    //
+    //        await page.render({
+    //            canvasContext: this.context,
+    //            viewport,
+    //        }).promise;
+    //    }
 
-//    private waitForAnimation(): Promise<void>
-//    {
-//        return new Promise((resolve) =>
-//        {
-//            const computed = window.getComputedStyle(this.wrapper);
-//            const duration = computed.animationDuration;
-//
-//            // No active animation, so don't wait forever.
-//            if (!duration || duration === "0s" || duration === "0ms")
-//            {
-//                resolve();
-//                return;
-//            }
-//
-//            let done = false;
-//
-//            const finish = () =>
-//            {
-//                if (done) return;
-//
-//                done = true;
-//                this.wrapper.removeEventListener("animationend", onAnimationEnd);
-//                window.clearTimeout(timeoutId);
-//                resolve();
-//            };
-//
-//            const onAnimationEnd = (event: AnimationEvent) =>
-//            {
-//                if (event.target === this.wrapper)
-//                {
-//                    finish();
-//                }
-//            };
-//
-//            const timeoutId = window.setTimeout(finish, 1000);
-//
-//            this.wrapper.addEventListener("animationend", onAnimationEnd);
-//        });
-//    }
+    //    private waitForAnimation(): Promise<void>
+    //    {
+    //        return new Promise((resolve) =>
+    //        {
+    //            const computed = window.getComputedStyle(this.wrapper);
+    //            const duration = computed.animationDuration;
+    //
+    //            // No active animation, so don't wait forever.
+    //            if (!duration || duration === "0s" || duration === "0ms")
+    //            {
+    //                resolve();
+    //                return;
+    //            }
+    //
+    //            let done = false;
+    //
+    //            const finish = () =>
+    //            {
+    //                if (done) return;
+    //
+    //                done = true;
+    //                this.wrapper.removeEventListener("animationend", onAnimationEnd);
+    //                window.clearTimeout(timeoutId);
+    //                resolve();
+    //            };
+    //
+    //            const onAnimationEnd = (event: AnimationEvent) =>
+    //            {
+    //                if (event.target === this.wrapper)
+    //                {
+    //                    finish();
+    //                }
+    //            };
+    //
+    //            const timeoutId = window.setTimeout(finish, 1000);
+    //
+    //            this.wrapper.addEventListener("animationend", onAnimationEnd);
+    //        });
+    //    }
 }
