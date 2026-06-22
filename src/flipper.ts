@@ -86,6 +86,53 @@ class Spread
     {
         return this.pages;
     }
+
+    /*----------------------------------------------------------------------------
+        %%Function: isSameSpread
+    ----------------------------------------------------------------------------*/
+    isSameSpread(other: Spread): boolean
+    {
+        const pages1 = this.getPages();
+        const pages2 = other.getPages();
+        if (pages1.length !== pages2.length)
+            return false;
+        for (let i = 0; i < pages1.length; i++)
+        {
+            if (pages1[i] !== pages2[i])
+                return false;
+        }
+        return true;
+    }
+}
+
+class CanvasType
+{
+    static Left: number = 0;
+    static Right: number = 1;
+    static LeftCurl: number = 2;
+    static RightCurl: number = 3;
+}
+
+class HtmlCanvas
+{
+    public canvas: HTMLCanvasElement;
+    public context: CanvasRenderingContext2D;
+    public id: string;
+
+    constructor(canvasId: string)
+    {
+        this.canvas = document.getElementById(canvasId) as HTMLCanvasElement;
+
+        if (!this.canvas)
+            throw new Error(`Element '${canvasId}' was not found.`);
+
+        this.context = this.canvas.getContext("2d") as CanvasRenderingContext2D;
+
+        if (!this.context)
+            throw new Error(`Could not get 2D context for canvas '${canvasId}'.`);
+
+        this.id = canvasId;
+    }
 }
 
 /*----------------------------------------------------------------------------
@@ -94,52 +141,40 @@ class Spread
 export class AnimatedPdfViewer
 {
     private pdf: PDFDocumentProxy | null = null;
-    //    private isAnimating = false;
 
-    private readonly leftCanvas: HTMLCanvasElement;
-    private readonly rightCanvas: HTMLCanvasElement;
-    private readonly leftContext: CanvasRenderingContext2D;
-    private readonly rightContext: CanvasRenderingContext2D;
+    private readonly canvases: HtmlCanvas[] = [];
 
     readonly wrapper: HTMLElement;
     private readonly htmlViewport: HTMLElement;
+
+//    private isAnimating: boolean = false;
 
     private pdfPageWidth = 0;
     private pdfPageHeight = 0;
 
     private spreadCurrent: Spread = new Spread([]);
 
-    public constructor(leftCanvasId: string, rightCanvasId: string, wrapperId: string, viewportId: string)
+    private populateCanvases(leftCanvasId: string, rightCanvasId: string, leftCurlId: string, rightCurlId: string)
     {
-        const leftCanvas = document.getElementById(leftCanvasId);
-        const rightCanvas = document.getElementById(rightCanvasId);
+        this.canvases.push(new HtmlCanvas(leftCanvasId));
+        this.canvases.push(new HtmlCanvas(rightCanvasId));
+        this.canvases.push(new HtmlCanvas(leftCurlId));
+        this.canvases.push(new HtmlCanvas(rightCurlId));
+    }
+
+    public constructor(leftCanvasId: string, rightCanvasId: string, leftCurlId: string, rightCurlId: string, wrapperId: string, viewportId: string)
+    {
+        this.populateCanvases(leftCanvasId, rightCanvasId, leftCurlId, rightCurlId);
 
         const wrapper = document.getElementById(wrapperId);
 
-        if (!(leftCanvas instanceof HTMLCanvasElement))
-            throw new Error(`Element '${leftCanvasId}' is not a canvas.`);
-
-        if (!(rightCanvas instanceof HTMLCanvasElement))
-            throw new Error(`Element '${rightCanvasId}' is not a canvas.`);
-
         if (!(wrapper instanceof HTMLElement))
             throw new Error(`Element '${wrapperId}' was not found.`);
-
-        const leftContext = leftCanvas.getContext("2d");
-        const rightContext = rightCanvas.getContext("2d");
-
-        if (!leftContext || !rightContext)
-            throw new Error("Could not get 2D canvas context.");
 
         const viewportElement = document.getElementById(viewportId);
 
         if (!(viewportElement instanceof HTMLElement))
             throw new Error(`Element '${viewportId}' was not found.`);
-
-        this.leftCanvas = leftCanvas;
-        this.rightCanvas = rightCanvas;
-        this.leftContext = leftContext;
-        this.rightContext = rightContext;
 
         this.wrapper = wrapper;
         this.htmlViewport = viewportElement;
@@ -149,14 +184,14 @@ export class AnimatedPdfViewer
 
     /*----------------------------------------------------------------------------
         %%Function: calculateXScaleForPagesFit
-   
+
         for the given spread, calculate what the X scale has to be in order to
         fit the pages in the viewport width
     ----------------------------------------------------------------------------*/
     calculateXScaleForPagesFit(spread: Spread): number
     {
         const pageCount = spread.pageCount();
-   
+
         const viewportWidth = this.htmlViewport.clientWidth;
         const gap = 24;
         const padding = 32;
@@ -182,7 +217,6 @@ export class AnimatedPdfViewer
 
         this.displayScale = this.calculateXScaleForPagesFit(spread);
         this.displayScale = Math.min(this.displayScale, this.calculateYScaleForPagesFit());
-
     }
 
 
@@ -255,27 +289,35 @@ export class AnimatedPdfViewer
         {
             await this.renderPageToCanvas(
                 spread.getPages()[0],
-                this.leftCanvas,
-                this.leftContext
-            );
+                this.canvases[CanvasType.Left]);
 
-            this.rightCanvas.style.display = "none";
+            this.canvases[CanvasType.Right].canvas.style.display = "none";
         }
         else
         {
-            await this.renderPageToCanvas(
-                spread.getPages()[0],
-                this.leftCanvas,
-                this.leftContext
-            );
+            // should we animate?
 
-            this.rightCanvas.style.display = "block";
+            if (true || spread.isSameSpread(this.spreadCurrent))
+            {
+                await this.renderPageToCanvas(
+                    spread.getPages()[0],
+                    this.canvases[CanvasType.Left]);
 
-            await this.renderPageToCanvas(
-                spread.getPages()[1],
-                this.rightCanvas,
-                this.rightContext
-            );
+                this.canvases[CanvasType.Right].canvas.style.display = "block";
+
+                await this.renderPageToCanvas(
+                    spread.getPages()[1],
+                    this.canvases[CanvasType.Right]);
+            }
+            else
+            {
+                // otherwise animate!
+//                this.isAnimating = true;
+
+                // render the page into the right curl
+
+                // animate the right page
+            }
         }
 
         this.spreadCurrent = spread;
@@ -296,8 +338,7 @@ export class AnimatedPdfViewer
     ----------------------------------------------------------------------------*/
     private async renderPageToCanvas(
         pageNumber: number,
-        canvas: HTMLCanvasElement,
-        context: CanvasRenderingContext2D): Promise<void>
+        canvas: HtmlCanvas): Promise<void>
     {
         if (!this.pdf)
             return;
@@ -307,15 +348,15 @@ export class AnimatedPdfViewer
         const { width, height } = await this.getPdfPageWidth(page);
         const viewport = page.getViewport({ scale: this.renderScale });
 
-        canvas.width = width;
-        canvas.height = height;
+        canvas.canvas.width = width;
+        canvas.canvas.height = height;
 
-        canvas.style.width = `${(width / this.renderScale) * this.displayScale}px`;
-        canvas.style.height = `${(height / this.renderScale) * this.displayScale}px`;
+        canvas.canvas.style.width = `${(width / this.renderScale) * this.displayScale}px`;
+        canvas.canvas.style.height = `${(height / this.renderScale) * this.displayScale}px`;
 
         await page.render(
             {
-                canvasContext: context,
+                canvasContext: canvas.context,
                 viewport,
                 canvas: null
             }).promise;
@@ -340,7 +381,7 @@ export class AnimatedPdfViewer
         this.pdfPageWidth =
             firstPage.getViewport({ scale: 1 }).width;
         this.pdfPageHeight =
-            firstPage.getViewport({scale: 1}).height;
+            firstPage.getViewport({ scale: 1 }).height;
 
         const spread = Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages);
         this.recalculateScaling(spread);
@@ -458,43 +499,43 @@ export class AnimatedPdfViewer
     //        }).promise;
     //    }
 
-    //    private waitForAnimation(): Promise<void>
-    //    {
-    //        return new Promise((resolve) =>
-    //        {
-    //            const computed = window.getComputedStyle(this.wrapper);
-    //            const duration = computed.animationDuration;
-    //
-    //            // No active animation, so don't wait forever.
-    //            if (!duration || duration === "0s" || duration === "0ms")
-    //            {
-    //                resolve();
-    //                return;
-    //            }
-    //
-    //            let done = false;
-    //
-    //            const finish = () =>
-    //            {
-    //                if (done) return;
-    //
-    //                done = true;
-    //                this.wrapper.removeEventListener("animationend", onAnimationEnd);
-    //                window.clearTimeout(timeoutId);
-    //                resolve();
-    //            };
-    //
-    //            const onAnimationEnd = (event: AnimationEvent) =>
-    //            {
-    //                if (event.target === this.wrapper)
-    //                {
-    //                    finish();
-    //                }
-    //            };
-    //
-    //            const timeoutId = window.setTimeout(finish, 1000);
-    //
-    //            this.wrapper.addEventListener("animationend", onAnimationEnd);
-    //        });
-    //    }
+    waitForAnimation(wrapper: HTMLElement): Promise<void>
+    {
+        return new Promise(
+            (resolve) =>
+            {
+                const computed = window.getComputedStyle(wrapper);
+                const duration = computed.animationDuration;
+
+                // No active animation, so don't wait forever.
+                if (!duration || duration === "0s" || duration === "0ms")
+                {
+                    resolve();
+                    return;
+                }
+
+                let done = false;
+
+                const finish = () =>
+                {
+                    if (done)
+                        return;
+
+                    done = true;
+                    wrapper.removeEventListener("animationend", onAnimationEnd);
+                    window.clearTimeout(timeoutId);
+                    resolve();
+                };
+
+                const onAnimationEnd = (event: AnimationEvent) =>
+                {
+                    if (event.target === wrapper)
+                        finish();
+                };
+
+                const timeoutId = window.setTimeout(finish, 1000);
+
+                wrapper.addEventListener("animationend", onAnimationEnd);
+            });
+    }
 }

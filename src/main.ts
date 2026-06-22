@@ -12,7 +12,7 @@ import { AnimatedPdfViewer } from './flipper';
 
 // vcreate the name animated pdf viewer and attach it to the left and right canvases as well as the wrapper and the viewport
 
-const viewer = new AnimatedPdfViewer("leftPdfCanvas", "rightPdfCanvas", "pdfWrapper", "viewport");
+const viewer = new AnimatedPdfViewer("leftPdfCanvas", "rightPdfCanvas", "curlPdfCanvasLeft", "curlPdfCanvasRight", "pdfWrapper", "viewport");
 
 // Check for PDF parameter in URL
 const urlParams = new URLSearchParams(window.location.search);
