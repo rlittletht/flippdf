@@ -1,5 +1,5 @@
 import * as pdfjsLib from "pdfjs-dist";
-import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -19,6 +19,9 @@ class Spread
         this.lastPage = lastPage || 0;
     }
 
+    /*----------------------------------------------------------------------------
+      %%Function: createFromStartPage
+    ----------------------------------------------------------------------------*/
     public static createFromStartPage(startPage: number, useTwoPages: boolean, lastPage: number): Spread
     {
         const pages = [startPage];
@@ -28,6 +31,9 @@ class Spread
         return new Spread(pages, useTwoPages, lastPage);
     }
 
+    /*----------------------------------------------------------------------------
+        %%Function: getNextSpread
+    ----------------------------------------------------------------------------*/
     getNextSpread(): Spread
     {
         const startPage = this.pages[this.pages.length - 1];
@@ -44,6 +50,9 @@ class Spread
         return new Spread(pages, this.useTwoPages, this.lastPage);
     }
 
+    /*----------------------------------------------------------------------------
+        %%Function: getPreviousSpread
+    ----------------------------------------------------------------------------*/
     getPreviousSpread(): Spread
     {
         const startPage = this.pages[0];
@@ -62,17 +71,26 @@ class Spread
         return new Spread(pages, this.useTwoPages, this.lastPage);
     }
 
+    /*----------------------------------------------------------------------------
+        %%Function: pageCount
+    ----------------------------------------------------------------------------*/
     public pageCount(): number
     {
         return this.pages.length;
     }
 
+    /*----------------------------------------------------------------------------
+        %%Function: getPages
+    ----------------------------------------------------------------------------*/
     public getPages(): number[]
     {
         return this.pages;
     }
 }
 
+/*----------------------------------------------------------------------------
+    %%Class: AnimatedPdfViewer
+----------------------------------------------------------------------------*/
 export class AnimatedPdfViewer
 {
     private pdf: PDFDocumentProxy | null = null;
@@ -98,34 +116,24 @@ export class AnimatedPdfViewer
         const wrapper = document.getElementById(wrapperId);
 
         if (!(leftCanvas instanceof HTMLCanvasElement))
-        {
             throw new Error(`Element '${leftCanvasId}' is not a canvas.`);
-        }
 
         if (!(rightCanvas instanceof HTMLCanvasElement))
-        {
             throw new Error(`Element '${rightCanvasId}' is not a canvas.`);
-        }
 
         if (!(wrapper instanceof HTMLElement))
-        {
             throw new Error(`Element '${wrapperId}' was not found.`);
-        }
 
         const leftContext = leftCanvas.getContext("2d");
         const rightContext = rightCanvas.getContext("2d");
 
         if (!leftContext || !rightContext)
-        {
             throw new Error("Could not get 2D canvas context.");
-        }
 
         const viewportElement = document.getElementById(viewportId);
 
         if (!(viewportElement instanceof HTMLElement))
-        {
             throw new Error(`Element '${viewportId}' was not found.`);
-        }
 
         this.leftCanvas = leftCanvas;
         this.rightCanvas = rightCanvas;
@@ -135,20 +143,25 @@ export class AnimatedPdfViewer
         this.wrapper = wrapper;
         this.viewport = viewportElement;
 
-        window.addEventListener("resize", () =>
-        {
-            if (this.pdf)
+        window.addEventListener(
+            "resize",
+            () =>
             {
-                void this.renderSpreadAsCurrent(this.spreadCurrent);
-            }
-        });
+                if (this.pdf)
+                    void this.renderSpreadAsCurrent(this.spreadCurrent);
+            });
     }
 
-    // should we use two pages based on the current viewport width and the width
-    // of the PDF page at the current display scale?
+    /*----------------------------------------------------------------------------
+        %%Function: getUseTwoPages
+
+        should we use two pages based on the current viewport width and the width
+        of the PDF page at the current display scale?
+    ----------------------------------------------------------------------------*/
     private getUseTwoPages(): boolean
     {
-        if (!this.pdf) return false;
+        if (!this.pdf)
+            return false;
 
         const containerWidth = this.viewport.clientWidth;
 
@@ -160,14 +173,22 @@ export class AnimatedPdfViewer
         return containerWidth >= (displayWidth * 2) + gap + padding;
     }
 
+    /*----------------------------------------------------------------------------
+        %%Function: canRenderSpreadAsTwoPages
+    ----------------------------------------------------------------------------*/
     canRenderSpreadAsTwoPages(startPage: number): boolean
     {
-        if (!this.pdf) return false;
+        if (!this.pdf)
+            return false;
 
         return this.getUseTwoPages() && startPage + 1 <= this.pdf.numPages;
     }
 
-    // get the width and height of the given page
+    /*----------------------------------------------------------------------------
+        %%Function: getPdfPageWidth
+
+        get the width and height of the given page
+    ----------------------------------------------------------------------------*/
     private async getPdfPageWidth(page: PDFPageProxy): Promise<{ width: number; height: number }>
     {
         const viewport = page.getViewport({ scale: this.renderScale });
@@ -175,12 +196,18 @@ export class AnimatedPdfViewer
         return { width: viewport.width, height: viewport.height };
     }
 
-    // render the current spread (one or two pages) to the canvases
+    /*----------------------------------------------------------------------------
+        %%Function: renderSpreadAsCurrent
+
+        render the current spread (one or two pages) to the canvases
+    ----------------------------------------------------------------------------*/
     private async renderSpreadAsCurrent(spread: Spread): Promise<void>
     {
-        if (!this.pdf) return;
+        if (!this.pdf)
+            return;
 
-        if (spread.pageCount() === 0) return;
+        if (spread.pageCount() === 0)
+            return;
 
         if (spread.pageCount() === 1)
         {
@@ -220,14 +247,18 @@ export class AnimatedPdfViewer
     private renderScale = 3.0;
     private displayScale = 1.5;
 
-    // render the given pageNumber to the given canvas using the given context
+    /*----------------------------------------------------------------------------
+        %%Function: renderPageToCanvas
+
+        render the given pageNumber to the given canvas using the given context
+    ----------------------------------------------------------------------------*/
     private async renderPageToCanvas(
         pageNumber: number,
         canvas: HTMLCanvasElement,
-        context: CanvasRenderingContext2D
-    ): Promise<void>
+        context: CanvasRenderingContext2D): Promise<void>
     {
-        if (!this.pdf) return;
+        if (!this.pdf)
+            return;
 
         const page = await this.pdf.getPage(pageNumber);
 
@@ -240,21 +271,27 @@ export class AnimatedPdfViewer
         canvas.style.width = `${(width / this.renderScale) * this.displayScale}px`;
         canvas.style.height = `${(height / this.renderScale) * this.displayScale}px`;
 
-        await page.render({
-            canvasContext: context,
-            viewport,
-            canvas: null
-        }).promise;
+        await page.render(
+            {
+                canvasContext: context,
+                viewport,
+                canvas: null
+            }).promise;
     }
 
-    // open the given PDF file and render the first spread
+    /*----------------------------------------------------------------------------
+        %%Function: openFile
+
+        open the given PDF file and render the first spread
+    ----------------------------------------------------------------------------*/
     public async openFile(file: File): Promise<void>
     {
         const data = await file.arrayBuffer();
 
-        this.pdf = await pdfjsLib.getDocument({
-            data,
-        }).promise;
+        this.pdf = await pdfjsLib.getDocument(
+            {
+                data,
+            }).promise;
 
         const firstPage = await this.pdf.getPage(1);
 
@@ -264,6 +301,9 @@ export class AnimatedPdfViewer
         await this.renderSpreadAsCurrent(Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages));
     }
 
+    /*----------------------------------------------------------------------------
+        %%Function: openUrl
+    ----------------------------------------------------------------------------*/
     public async openUrl(url: string): Promise<void>
     {
         this.pdf = await pdfjsLib.getDocument(url).promise;
@@ -276,18 +316,24 @@ export class AnimatedPdfViewer
         await this.renderSpreadAsCurrent(Spread.createFromStartPage(1, this.getUseTwoPages(), this.pdf.numPages));
     }
 
-    // move to the next page(s)
+    /*----------------------------------------------------------------------------
+        %%Function: nextPage
+    ----------------------------------------------------------------------------*/
     public async nextPage(): Promise<void>
     {
-        if (!this.pdf) return;
+        if (!this.pdf)
+            return;
 
         await this.renderSpreadAsCurrent(this.spreadCurrent.getNextSpread());
     }
 
-    // move to the previous page(s)
+    /*----------------------------------------------------------------------------
+        %%Function: previousPage
+    ----------------------------------------------------------------------------*/
     public async previousPage(): Promise<void>
     {
-        if (!this.pdf) return;
+        if (!this.pdf)
+            return;
 
         await this.renderSpreadAsCurrent(this.spreadCurrent.getPreviousSpread());
     }

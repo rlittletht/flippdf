@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+.vs/*
+_Resharper.Caches/*
+Folder.DotSettings.user
+
