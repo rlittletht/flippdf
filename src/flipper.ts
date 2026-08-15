@@ -147,7 +147,7 @@ export class AnimatedPdfViewer
     readonly wrapper: HTMLElement;
     private readonly htmlViewport: HTMLElement;
 
-//    private isAnimating: boolean = false;
+    private isAnimating: boolean = false;
 
     private pdfPageWidth = 0;
     private pdfPageHeight = 0;
@@ -297,7 +297,7 @@ export class AnimatedPdfViewer
         {
             // should we animate?
 
-            if (true || spread.isSameSpread(this.spreadCurrent))
+            if (spread.isSameSpread(this.spreadCurrent))
             {
                 await this.renderPageToCanvas(
                     spread.getPages()[0],
@@ -312,7 +312,7 @@ export class AnimatedPdfViewer
             else
             {
                 // otherwise animate!
-//                this.isAnimating = true;
+                this.isAnimating = true;
 
                 // render the page into the right curl
 
